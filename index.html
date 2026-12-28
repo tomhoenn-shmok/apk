@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <!-- PWA & Vollbild-Meta-Tags (kein CDN, kein CSP-Blocking) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Tanken vs. Laden">
+    <meta name="theme-color" content="#059669">
+    <title>Tanken vs. Laden – Europa-Rechner</title>
+
+    <style>
+        /* Design-Tokens & Reset (100 % offline, keine externen Abhängigkeiten) */
+        :root {
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --input-bg: #f8fafc;
+
+            --green: #059669;
+            --green-dark: #047857;
+            --green-soft: #ecfdf5;
+            --green-border: #a7f3d0;
+
+            --amber: #d97706;
+            --amber-dark: #b45309;
+            --amber-soft: #fffbeb;
+            --amber-border: #fde68a;
+
+            --slate-hero: #334155;
+            --danger: #dc2626;
+            --danger-soft: #fef2f2;
+            --danger-border: #fecaca;
+
+            --radius-lg: 24px;
+            --radius-md: 16px;
+            --radius-sm: 12px;
+            --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.45;
+            min-height: 100%;
+            overflow-x: hidden;
+        }
+
+        body {
+            padding: max(16px, env(safe-area-inset-top)) 14px max(32px, env(safe-area-inset-bottom)) 14px;
+        }
+
+        .container {
+            max-width: 680px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* Kopfbereich (normal mitscrollend, NICHT fixiert) */
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 4px 4px 2px 4px;
+        }
+
+        .app-title {
+            font-size: 1.25rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .app-subtitle {
+            font-size: 0.82rem;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+
+        .country-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 8px 12px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--text);
+            text-decoration: none;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+            white-space: nowrap;
+        }
+
+        /* Karten */
+        .card {
+            background: var(--card);
+            border-radius: var(--radius-lg);
+            padding: 18px;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+
+        .card-title {
+            font-size: 1rem;
+            font-weight: 800;
+            color: var(--text);
+        }
+
+        .card-desc {
+            font-size: 0.82rem;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+
+        /* Empfehlungskarte */
+        .hero {
+            background: var(--green);
+            color: #ffffff;
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            box-shadow: 0 10px 28px rgba(5, 150, 105, 0.22);
+            transition: background-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .hero.fuel-wins {
+            background: var(--amber);
+            box-shadow: 0 10px 28px rgba(217, 119, 6, 0.24);
+        }
+
+        .hero.tie {
+            background: var(--slate-hero);
+            box-shadow: 0 10px 28px rgba(51, 65, 85, 0.22);
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 11px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.22);
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .hero-title {
+            font-size: 1.65rem;
+            font-weight: 800;
+            line-height: 1.18;
+            letter-spacing: -0.02em;
+        }
+
+        .hero-sub {
+            font-size: 0.92rem;
+            margin-top: 6px;
+            color: rgba(255, 255, 255, 0.95);
+            font-weight: 500;
+        }
+
+        .hero-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .hero-stat {
+            background: rgba(255, 255, 255, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: var(--radius-md);
+            padding: 12px;
+        }
+
+        .hero-stat-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.92);
+            gap: 4px;
+        }
+
+        .hero-stat-val {
+            font-size: 1.25rem;
+            font-weight: 800;
+            margin-top: 4px;
+            letter-spacing: -0.01em;
+        }
+
+        .hero-stat-alt {
+            font-size: 0.76rem;
+            color: rgba(255, 255, 255, 0.86);
+            margin-top: 2px;
+        }
+
+        .breakeven-box {
+            margin-top: 12px;
+            background: rgba(0, 0, 0, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: var(--radius-md);
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .breakeven-label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.92);
+        }
+
+        .breakeven-note {
+            font-size: 0.72rem;
+            color: rgba(255, 255, 255, 0.84);
+        }
+
+        .breakeven-val {
+            text-align: right;
+        }
+
+        .breakeven-main {
+            font-size: 1.15rem;
+            font-weight: 800;
+        }
+
+        .breakeven-alt {
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.86);
+        }
+
+        /* Eingabebereiche */
+        .inputs-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .input-box {
+            border-radius: var(--radius-md);
+            padding: 14px;
+            border: 1px solid var(--border);
+            background: var(--input-bg);
+        }
+
+        .input-box.fuel {
+            background: var(--amber-soft);
+            border-color: var(--amber-border);
+        }
+
+        .input-box.elec {
+            background: var(--green-soft);
+            border-color: var(--green-border);
+        }
+
+        .input-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .input-label {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .num-wrap {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .num-input {
+            width: 88px;
+            padding: 9px 10px;
+            border-radius: var(--radius-sm);
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: var(--text);
+            font-size: 1rem;
+            font-weight: 800;
+            text-align: right;
+            font-family: inherit;
+            outline: none;
+        }
+
+        .num-input:focus {
+            border-color: var(--text);
+            box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+        }
+
+        .unit {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--muted);
+            min-width: 48px;
+        }
+
+        /* Touch-Schieberegler */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 999px;
+            background: #cbd5e1;
+            outline: none;
+            margin: 6px 0;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--text);
+            border: 3px solid #ffffff;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.28);
+        }
+
+        input[type="range"].fuel-slider::-webkit-slider-thumb {
+            background: var(--amber);
+        }
+
+        input[type="range"].elec-slider::-webkit-slider-thumb {
+            background: var(--green);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--text);
+            border: 3px solid #ffffff;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.28);
+        }
+
+        input[type="range"].fuel-slider::-moz-range-thumb {
+            background: var(--amber);
+        }
+
+        input[type="range"].elec-slider::-moz-range-thumb {
+            background: var(--green);
+        }
+
+        .range-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.75rem;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+
+        .range-alt {
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        /* Buttons */
+        .btn-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn-ghost {
+            border: 1px solid var(--border);
+            background: var(--input-bg);
+            color: var(--text);
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 8px 12px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        .btn-ghost:active {
+            transform: scale(0.97);
+        }
+
+        .btn-primary {
+            border: none;
+            background: var(--text);
+            color: #ffffff;
+            font-size: 0.88rem;
+            font-weight: 700;
+            padding: 12px 16px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.65;
+            cursor: wait;
+        }
+
+        .btn-delete {
+            border: 1px solid var(--danger-border);
+            background: var(--danger-soft);
+            color: var(--danger);
+            font-size: 0.78rem;
+            font-weight: 800;
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        /* Editierbare Szenarien-Liste */
+        .scenario-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .scenario-item {
+            border: 1px solid var(--border);
+            background: var(--input-bg);
+            border-radius: var(--radius-md);
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .scenario-item.inactive {
+            opacity: 0.58;
+            background: #f8fafc;
+        }
+
+        .scenario-top {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 44px;
+            height: 26px;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            inset: 0;
+            background: #cbd5e1;
+            border-radius: 999px;
+            transition: background-color 0.2s ease;
+        }
+
+        .toggle-slider::before {
+            content: "";
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            left: 3px;
+            top: 3px;
+            background: #ffffff;
+            border-radius: 50%;
+            transition: transform 0.2s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+
+        .toggle-switch input:checked + .toggle-slider {
+            background: var(--green);
+        }
+
+        .toggle-switch input:checked + .toggle-slider::before {
+            transform: translateX(18px);
+        }
+
+        .scenario-name-input {
+            flex: 1;
+            min-width: 0;
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: var(--text);
+            font-size: 0.9rem;
+            font-weight: 700;
+            font-family: inherit;
+        }
+
+        .scenario-bottom {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .scenario-price-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .scenario-price-input {
+            width: 84px;
+            padding: 7px 8px;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: var(--text);
+            font-size: 0.88rem;
+            font-weight: 800;
+            text-align: right;
+            font-family: inherit;
+        }
+
+        .scenario-metrics {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+            flex-wrap: wrap;
+        }
+
+        .metric-cost {
+            font-size: 0.88rem;
+            font-weight: 800;
+            color: var(--text);
+            text-align: right;
+        }
+
+        .metric-sub {
+            font-size: 0.72rem;
+            color: var(--muted);
+            text-align: right;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 999px;
+            font-size: 0.73rem;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .badge-green {
+            background: var(--green-soft);
+            color: var(--green-dark);
+            border: 1px solid var(--green-border);
+        }
+
+        .badge-amber {
+            background: var(--amber-soft);
+            color: var(--amber-dark);
+            border: 1px solid var(--amber-border);
+        }
+
+        .badge-slate {
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+        }
+
+        .add-scenario-box {
+            margin-top: 12px;
+            padding: 12px;
+            border-radius: var(--radius-md);
+            border: 1px dashed #cbd5e1;
+            background: #ffffff;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .add-scenario-box input[type="text"] {
+            flex: 1 1 170px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            font-size: 0.9rem;
+            font-family: inherit;
+        }
+
+        .add-scenario-box input[type="number"] {
+            width: 104px;
+            padding: 10px 10px;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-align: right;
+            font-family: inherit;
+        }
+
+        /* Währung & Wechselkurs (ganz unten, normal mitscrollend) */
+        .select-field {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: var(--radius-sm);
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: var(--text);
+            font-size: 1rem;
+            font-weight: 700;
+            font-family: inherit;
+            outline: none;
+        }
+
+        .fx-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 14px;
+            padding: 12px;
+            border-radius: var(--radius-md);
+            background: var(--input-bg);
+            border: 1px solid var(--border);
+            flex-wrap: wrap;
+        }
+
+        .fx-meta {
+            font-size: 0.76rem;
+            color: var(--muted);
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .fx-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        .status-msg {
+            font-size: 0.78rem;
+            font-weight: 600;
+            margin-top: 8px;
+            min-height: 18px;
+        }
+
+        .status-ok { color: var(--green-dark); }
+        .status-warn { color: var(--amber-dark); }
+        .status-info { color: var(--muted); }
+
+        .footer-note {
+            text-align: center;
+            font-size: 0.75rem;
+            color: var(--muted);
+            padding: 4px 8px 12px 8px;
+        }
+
+        @media (min-width: 520px) {
+            body { padding: 24px 20px 40px 20px; }
+            .card { padding: 22px; }
+            .hero { padding: 24px; }
+            .hero-stat-val { font-size: 1.4rem; }
+        }
+    </style>
+</head>
+<body>
+    <main class="container">
+        <!-- Kopfbereich (normal mitscrollend) -->
+        <header class="app-header">
+            <div>
+                <h1 class="app-title">⚡⛽ Tanken vs. Laden – Europa-Rechner</h1>
+                <p class="app-subtitle">VW Tayron eHybrid · Bereit für bplaced.net &amp; Offline-Cache</p>
+            </div>
+            <a href="#currency-section" class="country-pill" aria-label="Zur Währungsauswahl scrollen">
+                <span id="header-flag">🇩🇰</span>
+                <span id="header-curr">DKK</span>
+            </a>
+        </header>
+
+        <!-- Empfehlungskarte -->
+        <section class="hero" id="hero-card" aria-live="polite">
+            <div class="hero-badge" id="hero-badge">⚡ Empfehlung: Laden</div>
+            <h2 class="hero-title" id="hero-title">Laden ist günstiger</h2>
+            <p class="hero-sub" id="hero-sub">Du sparst pro 100 km.</p>
+
+            <div class="hero-grid">
+                <div class="hero-stat">
+                    <div class="hero-stat-top">
+                        <span>⛽ Benzin</span>
+                        <span id="hero-fuel-cons">6,0 l</span>
+                    </div>
+                    <div class="hero-stat-val" id="hero-fuel-primary">–</div>
+                    <div class="hero-stat-alt" id="hero-fuel-alt">pro 100 km</div>
+                </div>
+                <div class="hero-stat">
+                    <div class="hero-stat-top">
+                        <span>⚡ Strom</span>
+                        <span id="hero-elec-cons">20,0 kWh</span>
+                    </div>
+                    <div class="hero-stat-val" id="hero-elec-primary">–</div>
+                    <div class="hero-stat-alt" id="hero-elec-alt">pro 100 km</div>
+                </div>
+            </div>
+
+            <div class="breakeven-box">
+                <div>
+                    <div class="breakeven-label">Break-Even-Strompreis</div>
+                    <div class="breakeven-note" id="hero-be-note">Bis zu diesem kWh-Preis ist Laden günstiger.</div>
+                </div>
+                <div class="breakeven-val">
+                    <div class="breakeven-main" id="hero-be-primary">–</div>
+                    <div class="breakeven-alt" id="hero-be-alt">–</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Live-Eingaben: Benzinpreis, Strompreis & Fahrzeugverbrauch -->
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Preise &amp; Fahrzeugverbrauch</h2>
+                    <p class="card-desc">Alle Werte werden automatisch im Browser gespeichert</p>
+                </div>
+                <button type="button" class="btn-ghost" id="btn-reset-defaults">Standard</button>
+            </div>
+
+            <div class="inputs-stack">
+                <!-- Benzinpreis -->
+                <div class="input-box fuel">
+                    <div class="input-row">
+                        <label for="input-fuel-price" class="input-label">⛽ Benzinpreis (E10)</label>
+                        <div class="num-wrap">
+                            <input id="input-fuel-price" type="number" inputmode="decimal" step="0.01" min="0" class="num-input">
+                            <span class="unit" id="unit-fuel">kr/L</span>
+                        </div>
+                    </div>
+                    <input id="slider-fuel-price" type="range" class="fuel-slider">
+                    <div class="range-meta">
+                        <span id="fuel-min">–</span>
+                        <span class="range-alt" id="fuel-alt-hint">–</span>
+                        <span id="fuel-max">–</span>
+                    </div>
+                </div>
+
+                <!-- Strompreis -->
+                <div class="input-box elec">
+                    <div class="input-row">
+                        <label for="input-elec-price" class="input-label">⚡ Strompreis</label>
+                        <div class="num-wrap">
+                            <input id="input-elec-price" type="number" inputmode="decimal" step="0.01" min="0" class="num-input">
+                            <span class="unit" id="unit-elec">kr/kWh</span>
+                        </div>
+                    </div>
+                    <input id="slider-elec-price" type="range" class="elec-slider">
+                    <div class="range-meta">
+                        <span id="elec-min">–</span>
+                        <span class="range-alt" id="elec-alt-hint">–</span>
+                        <span id="elec-max">–</span>
+                    </div>
+                </div>
+
+                <!-- Benzinverbrauch -->
+                <div class="input-box">
+                    <div class="input-row">
+                        <label for="input-fuel-cons" class="input-label">Benzinverbrauch (Tayron: 6,0)</label>
+                        <div class="num-wrap">
+                            <input id="input-fuel-cons" type="number" inputmode="decimal" step="0.1" min="2" max="15" class="num-input">
+                            <span class="unit">l/100km</span>
+                        </div>
+                    </div>
+                    <input id="slider-fuel-cons" type="range" min="3.5" max="10.0" step="0.1">
+                    <div class="range-meta">
+                        <span>3,5 l</span>
+                        <span>Richtwert: 6,0 l</span>
+                        <span>10,0 l</span>
+                    </div>
+                </div>
+
+                <!-- Stromverbrauch -->
+                <div class="input-box">
+                    <div class="input-row">
+                        <label for="input-elec-cons" class="input-label">Stromverbrauch (Tayron: 20,0)</label>
+                        <div class="num-wrap">
+                            <input id="input-elec-cons" type="number" inputmode="decimal" step="0.5" min="10" max="35" class="num-input">
+                            <span class="unit">kWh/100</span>
+                        </div>
+                    </div>
+                    <input id="slider-elec-cons" type="range" min="14" max="30" step="0.5">
+                    <div class="range-meta">
+                        <span>14 kWh</span>
+                        <span>Richtwert: 20,0 kWh</span>
+                        <span>30 kWh</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Editierbare Ladeszenarien -->
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Ladeszenarien (editierbar)</h2>
+                    <p class="card-desc">Name &amp; kWh-Preis direkt ändern, aktivieren/deaktivieren oder ergänzen</p>
+                </div>
+                <button type="button" class="btn-ghost" id="btn-reset-scenarios">Szenarien zurücksetzen</button>
+            </div>
+
+            <div class="scenario-list" id="scenario-list"></div>
+
+            <form class="add-scenario-box" id="form-add-scenario">
+                <input type="text" id="new-scenario-name" placeholder="Neues Szenario (z. B. Strand-AC)" maxlength="60" required>
+                <input type="number" id="new-scenario-price" step="0.01" min="0" placeholder="Preis/kWh" required>
+                <span class="unit" id="new-scenario-unit" style="min-width: auto;">kr/kWh</span>
+                <button type="submit" class="btn-primary">+ Hinzufügen</button>
+            </form>
+        </section>
+
+        <!-- Währung & Wechselkurs (ganz unten, normal mitscrollend) -->
+        <section class="card" id="currency-section">
+            <div class="card-header" style="margin-bottom: 10px;">
+                <div>
+                    <h2 class="card-title">Währung &amp; Wechselkurs</h2>
+                    <p class="card-desc">Eurozone + europäische Länder ohne Euro · 3-stufiger Live-Fallback</p>
+                </div>
+            </div>
+
+            <label for="select-country" class="input-label" style="margin-bottom: 6px;">Land / Währung wählen</label>
+            <select id="select-country" class="select-field"></select>
+
+            <div class="fx-row" id="fx-row">
+                <div>
+                    <div style="font-size: 0.85rem; font-weight: 700;">Wechselkurs (1 EUR)</div>
+                    <div style="font-size: 0.75rem; color: var(--muted);">Manuell überschreibbar</div>
+                </div>
+                <div class="num-wrap">
+                    <input id="input-fx" type="number" inputmode="decimal" step="0.001" min="0.01" class="num-input" style="width: 108px;">
+                    <span class="unit" id="unit-fx" style="min-width: 36px;">DKK</span>
+                </div>
+            </div>
+
+            <div class="fx-actions">
+                <button type="button" class="btn-primary" id="btn-refresh-fx">🔄 Kurs aktualisieren</button>
+                <button type="button" class="btn-ghost" id="btn-reset-fx">Standardkurs</button>
+            </div>
+
+            <div class="fx-meta">
+                <span id="fx-timestamp">Stand: Integrierter Standardkurs</span>
+                <span id="fx-source">Offline bereit</span>
+            </div>
+            <div class="status-msg status-info" id="fx-status" aria-live="polite"></div>
+        </section>
+
+        <footer class="footer-note">
+            Einzeldatei für <strong>bplaced.net</strong> (<code>index.html</code>) · Auf dem Smartphone über „Zum Startbildschirm hinzufügen“ als Vollbild-App nutzbar.
+        </footer>
+    </main>
+
+    <script>
+        (() => {
+            'use strict';
+
+            const STORAGE_KEY = 'tanken_laden_bplaced_v1';
+
+            // 3-stufige Fallback-Kette für Wechselkurse (jeweils mit Timeout)
+            const API_SOURCES = [
+                {
+                    name: 'frankfurter.dev',
+                    url: 'https://api.frankfurter.dev/v1/latest?base=EUR',
+                    parse: data => (data && data.rates) ? data.rates : null
+                },
+                {
+                    name: 'open.er-api.com',
+                    url: 'https://open.er-api.com/v6/latest/EUR',
+                    parse: data => (data && data.rates) ? data.rates : null
+                },
+                {
+                    name: 'frankfurter.app',
+                    url: 'https://api.frankfurter.app/latest?from=EUR',
+                    parse: data => (data && data.rates) ? data.rates : null
+                }
+            ];
+
+            // Eurozone + europäische Länder ohne Euro
+            const COUNTRIES = [
+                { code: 'EUR', name: 'Eurozone (EUR)',        flag: '🇪🇺', symbol: '€',   defaultRate: 1.00,    decimals: 2, fuelMin: 1.2,  fuelMax: 3.0,   fuelStep: 0.01, elecMin: 0.1,  elecMax: 1.2,   elecStep: 0.01 },
+                { code: 'DKK', name: 'Dänemark (DKK)',        flag: '🇩🇰', symbol: 'kr',  defaultRate: 7.46,    decimals: 2, fuelMin: 9.0,  fuelMax: 22.0,  fuelStep: 0.1,  elecMin: 0.5,  elecMax: 9.0,   elecStep: 0.05 },
+                { code: 'SEK', name: 'Schweden (SEK)',        flag: '🇸🇪', symbol: 'kr',  defaultRate: 11.40,   decimals: 2, fuelMin: 13.0, fuelMax: 30.0,  fuelStep: 0.1,  elecMin: 0.5,  elecMax: 12.0,  elecStep: 0.1  },
+                { code: 'NOK', name: 'Norwegen (NOK)',        flag: '🇳🇴', symbol: 'kr',  defaultRate: 11.70,   decimals: 2, fuelMin: 14.0, fuelMax: 32.0,  fuelStep: 0.1,  elecMin: 0.5,  elecMax: 12.0,  elecStep: 0.1  },
+                { code: 'ISK', name: 'Island (ISK)',          flag: '🇮🇸', symbol: 'kr',  defaultRate: 148.0,   decimals: 0, fuelMin: 220,  fuelMax: 420,   fuelStep: 1,    elecMin: 10,   elecMax: 150,   elecStep: 1    },
+                { code: 'CHF', name: 'Schweiz (CHF)',         flag: '🇨🇭', symbol: 'CHF', defaultRate: 0.94,    decimals: 2, fuelMin: 1.2,  fuelMax: 2.8,   fuelStep: 0.01, elecMin: 0.1,  elecMax: 1.2,   elecStep: 0.01 },
+                { code: 'GBP', name: 'Großbritannien (GBP)',  flag: '🇬🇧', symbol: '£',   defaultRate: 0.84,    decimals: 2, fuelMin: 1.0,  fuelMax: 2.4,   fuelStep: 0.01, elecMin: 0.1,  elecMax: 1.1,   elecStep: 0.01 },
+                { code: 'CZK', name: 'Tschechien (CZK)',      flag: '🇨🇿', symbol: 'Kč',  defaultRate: 25.10,   decimals: 2, fuelMin: 28,   fuelMax: 55,    fuelStep: 0.1,  elecMin: 2,    elecMax: 28,    elecStep: 0.2  },
+                { code: 'PLN', name: 'Polen (PLN)',           flag: '🇵🇱', symbol: 'zł',  defaultRate: 4.28,    decimals: 2, fuelMin: 4.5,  fuelMax: 11.0,  fuelStep: 0.05, elecMin: 0.5,  elecMax: 5.0,   elecStep: 0.05 },
+                { code: 'HUF', name: 'Ungarn (HUF)',          flag: '🇭🇺', symbol: 'Ft',  defaultRate: 408.0,   decimals: 0, fuelMin: 480,  fuelMax: 950,   fuelStep: 5,    elecMin: 30,   elecMax: 450,   elecStep: 5    },
+                { code: 'RON', name: 'Rumänien (RON)',        flag: '🇷🇴', symbol: 'lei', defaultRate: 4.97,    decimals: 2, fuelMin: 5.5,  fuelMax: 12.0,  fuelStep: 0.05, elecMin: 0.5,  elecMax: 5.5,   elecStep: 0.05 },
+                { code: 'BGN', name: 'Bulgarien (BGN)',       flag: '🇧🇬', symbol: 'лв',  defaultRate: 1.95583, decimals: 2, fuelMin: 2.0,  fuelMax: 5.0,   fuelStep: 0.02, elecMin: 0.1,  elecMax: 2.2,   elecStep: 0.02 }
+            ];
+
+            function getDefaultScenarios() {
+                return [
+                    { id: 'wallbox', name: 'Ferienhaus-Wallbox', priceEUR: 0.30, active: true },
+                    { id: 'ac',      name: 'AC Einkaufen',       priceEUR: 0.45, active: true },
+                    { id: 'dc',      name: 'DC Autobahn',        priceEUR: 0.72, active: true }
+                ];
+            }
+
+            const state = {
+                currency: 'DKK',
+                fuelCons: 6.0,
+                elecCons: 20.0,
+                fuelPriceEUR: 2.01,
+                elecPriceEUR: 0.45,
+                scenarios: getDefaultScenarios(),
+                rates: {},
+                manualRates: {},
+                ratesUpdatedAt: null,
+                ratesSource: null
+            };
+
+            COUNTRIES.forEach(c => { state.rates[c.code] = c.defaultRate; });
+
+            const $ = id => document.getElementById(id);
+            const el = {
+                headerFlag: $('header-flag'),
+                headerCurr: $('header-curr'),
+                heroCard: $('hero-card'),
+                heroBadge: $('hero-badge'),
+                heroTitle: $('hero-title'),
+                heroSub: $('hero-sub'),
+                heroFuelCons: $('hero-fuel-cons'),
+                heroElecCons: $('hero-elec-cons'),
+                heroFuelPrimary: $('hero-fuel-primary'),
+                heroFuelAlt: $('hero-fuel-alt'),
+                heroElecPrimary: $('hero-elec-primary'),
+                heroElecAlt: $('hero-elec-alt'),
+                heroBePrimary: $('hero-be-primary'),
+                heroBeAlt: $('hero-be-alt'),
+                heroBeNote: $('hero-be-note'),
+
+                inputFuelPrice: $('input-fuel-price'),
+                sliderFuelPrice: $('slider-fuel-price'),
+                unitFuel: $('unit-fuel'),
+                fuelMin: $('fuel-min'),
+                fuelMax: $('fuel-max'),
+                fuelAltHint: $('fuel-alt-hint'),
+
+                inputElecPrice: $('input-elec-price'),
+                sliderElecPrice: $('slider-elec-price'),
+                unitElec: $('unit-elec'),
+                elecMin: $('elec-min'),
+                elecMax: $('elec-max'),
+                elecAltHint: $('elec-alt-hint'),
+
+                inputFuelCons: $('input-fuel-cons'),
+                sliderFuelCons: $('slider-fuel-cons'),
+                inputElecCons: $('input-elec-cons'),
+                sliderElecCons: $('slider-elec-cons'),
+                btnResetDefaults: $('btn-reset-defaults'),
+
+                scenarioList: $('scenario-list'),
+                btnResetScenarios: $('btn-reset-scenarios'),
+                formAddScenario: $('form-add-scenario'),
+                newScenarioName: $('new-scenario-name'),
+                newScenarioPrice: $('new-scenario-price'),
+                newScenarioUnit: $('new-scenario-unit'),
+
+                selectCountry: $('select-country'),
+                fxRow: $('fx-row'),
+                inputFx: $('input-fx'),
+                unitFx: $('unit-fx'),
+                btnRefreshFx: $('btn-refresh-fx'),
+                btnResetFx: $('btn-reset-fx'),
+                fxTimestamp: $('fx-timestamp'),
+                fxSource: $('fx-source'),
+                fxStatus: $('fx-status')
+            };
+
+            function getCountry(code = state.currency) {
+                return COUNTRIES.find(c => c.code === code) || COUNTRIES[0];
+            }
+
+            function getRate(code = state.currency) {
+                if (code === 'EUR') return 1.0;
+                if (state.manualRates[code] > 0) return state.manualRates[code];
+                if (state.rates[code] > 0) return state.rates[code];
+                return getCountry(code).defaultRate;
+            }
+
+            function fmt(value, decimals = 2) {
+                return Number(value).toLocaleString('de-DE', {
+                    minimumFractionDigits: decimals,
+                    maximumFractionDigits: decimals
+                });
+            }
+
+            function formatTimestamp(ts) {
+                if (!ts) return 'Stand: Integrierter Standardkurs';
+                try {
+                    const d = new Date(ts);
+                    return 'Stand: ' + d.toLocaleDateString('de-DE', {
+                        day: '2-digit', month: '2-digit', year: 'numeric'
+                    }) + ', ' + d.toLocaleTimeString('de-DE', {
+                        hour: '2-digit', minute: '2-digit'
+                    }) + ' Uhr';
+                } catch {
+                    return 'Stand: Gespeicherter Kurs';
+                }
+            }
+
+            function saveStorage() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                        currency: state.currency,
+                        fuelCons: state.fuelCons,
+                        elecCons: state.elecCons,
+                        fuelPriceEUR: state.fuelPriceEUR,
+                        elecPriceEUR: state.elecPriceEUR,
+                        scenarios: state.scenarios,
+                        rates: state.rates,
+                        manualRates: state.manualRates,
+                        ratesUpdatedAt: state.ratesUpdatedAt,
+                        ratesSource: state.ratesSource
+                    }));
+                } catch {
+                    // Speicherfehler (z. B. privater Modus) ignorieren
+                }
+            }
+
+            function loadStorage() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) return;
+                    const data = JSON.parse(raw);
+                    if (data.currency && COUNTRIES.some(c => c.code === data.currency)) state.currency = data.currency;
+                    if (typeof data.fuelCons === 'number' && data.fuelCons > 0) state.fuelCons = data.fuelCons;
+                    if (typeof data.elecCons === 'number' && data.elecCons > 0) state.elecCons = data.elecCons;
+                    if (typeof data.fuelPriceEUR === 'number' && data.fuelPriceEUR >= 0) state.fuelPriceEUR = data.fuelPriceEUR;
+                    if (typeof data.elecPriceEUR === 'number' && data.elecPriceEUR >= 0) state.elecPriceEUR = data.elecPriceEUR;
+                    if (Array.isArray(data.scenarios) && data.scenarios.length > 0) {
+                        state.scenarios = data.scenarios.map((s, idx) => ({
+                            id: String(s.id || 'sc-' + idx),
+                            name: String(s.name || 'Szenario'),
+                            priceEUR: typeof s.priceEUR === 'number' && s.priceEUR >= 0 ? s.priceEUR : 0.45,
+                            active: Boolean(s.active)
+                        }));
+                    }
+                    if (data.rates && typeof data.rates === 'object') Object.assign(state.rates, data.rates);
+                    if (data.manualRates && typeof data.manualRates === 'object') Object.assign(state.manualRates, data.manualRates);
+                    if (data.ratesUpdatedAt) state.ratesUpdatedAt = data.ratesUpdatedAt;
+                    if (data.ratesSource) state.ratesSource = data.ratesSource;
+                } catch {
+                    // Beschädigte Daten ignorieren
+                }
+            }
+
+            function populateCountrySelect() {
+                el.selectCountry.innerHTML = COUNTRIES.map(c =>
+                    `<option value="${c.code}">${c.flag} ${c.name}</option>`
+                ).join('');
+                el.selectCountry.value = state.currency;
+            }
+
+            function syncControls() {
+                const c = getCountry();
+                const rate = getRate();
+                const dec = c.decimals;
+
+                el.selectCountry.value = c.code;
+                el.headerFlag.textContent = c.flag;
+                el.headerCurr.textContent = c.code;
+
+                // Benzin
+                const fLocal = state.fuelPriceEUR * rate;
+                el.sliderFuelPrice.min = c.fuelMin;
+                el.sliderFuelPrice.max = c.fuelMax;
+                el.sliderFuelPrice.step = c.fuelStep;
+                el.sliderFuelPrice.value = Math.min(c.fuelMax, Math.max(c.fuelMin, fLocal)).toFixed(dec);
+                el.inputFuelPrice.step = c.fuelStep;
+                el.inputFuelPrice.value = fLocal.toFixed(dec);
+                el.unitFuel.textContent = `${c.symbol}/L`;
+                el.fuelMin.textContent = `${fmt(c.fuelMin, dec === 0 ? 0 : 1)} ${c.symbol}`;
+                el.fuelMax.textContent = `${fmt(c.fuelMax, dec === 0 ? 0 : 1)} ${c.symbol}`;
+
+                // Strom
+                const eLocal = state.elecPriceEUR * rate;
+                el.sliderElecPrice.min = c.elecMin;
+                el.sliderElecPrice.max = c.elecMax;
+                el.sliderElecPrice.step = c.elecStep;
+                el.sliderElecPrice.value = Math.min(c.elecMax, Math.max(c.elecMin, eLocal)).toFixed(dec);
+                el.inputElecPrice.step = c.elecStep;
+                el.inputElecPrice.value = eLocal.toFixed(dec);
+                el.unitElec.textContent = `${c.symbol}/kWh`;
+                el.elecMin.textContent = `${fmt(c.elecMin, dec === 0 ? 0 : 1)} ${c.symbol}`;
+                el.elecMax.textContent = `${fmt(c.elecMax, dec === 0 ? 0 : 1)} ${c.symbol}`;
+
+                // Verbrauch
+                el.inputFuelCons.value = state.fuelCons.toFixed(1);
+                el.sliderFuelCons.value = state.fuelCons.toFixed(1);
+                el.inputElecCons.value = state.elecCons.toFixed(1);
+                el.sliderElecCons.value = state.elecCons.toFixed(1);
+
+                // Neues Szenario Einheit
+                el.newScenarioUnit.textContent = `${c.symbol}/kWh`;
+                el.newScenarioPrice.step = c.elecStep;
+
+                // Wechselkurszeile
+                if (c.code === 'EUR') {
+                    el.fxRow.style.display = 'none';
+                    el.btnResetFx.style.display = 'none';
+                } else {
+                    el.fxRow.style.display = 'flex';
+                    el.btnResetFx.style.display = 'inline-block';
+                    el.inputFx.value = rate.toFixed(rate >= 10 ? 2 : 4).replace(/\.?0+$/, '');
+                    el.unitFx.textContent = c.code;
+                }
+            }
+
+            function renderScenarios(fuelCostEUR, c, rate, isEUR, dec) {
+                el.scenarioList.innerHTML = state.scenarios.map(s => {
+                    const costEUR = s.priceEUR * state.elecCons;
+                    const costLocal = costEUR * rate;
+                    const diffEUR = fuelCostEUR - costEUR;
+                    const diffLocal = diffEUR * rate;
+                    const localPrice = (s.priceEUR * rate).toFixed(dec);
+
+                    let badge;
+                    if (diffEUR >= 0.05) {
+                        const val = isEUR ? `${fmt(diffEUR, 2)} €` : `${fmt(diffLocal, dec)} ${c.symbol}`;
+                        badge = `<span class="badge badge-green">−${val}</span>`;
+                    } else if (diffEUR <= -0.05) {
+                        const val = isEUR ? `${fmt(Math.abs(diffEUR), 2)} €` : `${fmt(Math.abs(diffLocal), dec)} ${c.symbol}`;
+                        badge = `<span class="badge badge-amber">+${val}</span>`;
+                    } else {
+                        badge = `<span class="badge badge-slate">≈ 0</span>`;
+                    }
+
+                    const escapedName = s.name.replace(/"/g, '&quot;');
+
+                    return `
+                        <div class="scenario-item ${s.active ? '' : 'inactive'}" data-id="${s.id}">
+                            <div class="scenario-top">
+                                <label class="toggle-switch" title="Szenario aktivieren/deaktivieren">
+                                    <input type="checkbox" class="sc-active" ${s.active ? 'checked' : ''}>
+                                    <span class="toggle-slider"></span>
+                                </label>
+                                <input type="text" class="scenario-name-input sc-name" value="${escapedName}" maxlength="60" aria-label="Szenario-Name">
+                                <button type="button" class="btn-delete sc-delete" title="Szenario löschen" aria-label="Szenario löschen">✕</button>
+                            </div>
+                            <div class="scenario-bottom">
+                                <div class="scenario-price-group">
+                                    <input type="number" inputmode="decimal" step="${c.elecStep}" min="0" class="scenario-price-input sc-price" value="${localPrice}" aria-label="Strompreis pro kWh">
+                                    <span class="unit" style="min-width:auto;">${c.symbol}/kWh</span>
+                                    <span class="metric-sub">${isEUR ? '' : `(${fmt(s.priceEUR, 2)} €)`}</span>
+                                </div>
+                                <div class="scenario-metrics">
+                                    <div>
+                                        <div class="metric-cost">${isEUR ? `${fmt(costEUR, 2)} €` : `${fmt(costLocal, dec)} ${c.symbol}`}</div>
+                                        <div class="metric-sub">${isEUR ? 'pro 100 km' : `≈ ${fmt(costEUR, 2)} €`}</div>
+                                    </div>
+                                    ${badge}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            function render() {
+                const c = getCountry();
+                const rate = getRate();
+                const isEUR = c.code === 'EUR';
+                const dec = c.decimals;
+
+                const fuelCostEUR = state.fuelPriceEUR * state.fuelCons;
+                const elecCostEUR = state.elecPriceEUR * state.elecCons;
+                const diffEUR = fuelCostEUR - elecCostEUR;
+                const breakEvenEUR = state.elecCons > 0 ? fuelCostEUR / state.elecCons : 0;
+
+                const fuelCostLocal = fuelCostEUR * rate;
+                const elecCostLocal = elecCostEUR * rate;
+                const diffLocal = diffEUR * rate;
+                const breakEvenLocal = breakEvenEUR * rate;
+
+                // Empfehlungskarte
+                if (Math.abs(diffEUR) < 0.05) {
+                    el.heroCard.className = 'hero tie';
+                    el.heroBadge.textContent = '⚖️ Gleichstand';
+                    el.heroTitle.textContent = 'Beides gleich teuer';
+                    el.heroSub.textContent = 'Laden und Tanken kosten pro 100 km praktisch identisch.';
+                } else if (diffEUR > 0) {
+                    const pct = fuelCostEUR > 0 ? (diffEUR / fuelCostEUR) * 100 : 0;
+                    el.heroCard.className = 'hero';
+                    el.heroBadge.textContent = '⚡ Empfehlung: Laden';
+                    el.heroTitle.textContent = 'Laden ist günstiger';
+                    el.heroSub.textContent = isEUR
+                        ? `Du sparst ${fmt(diffEUR, 2)} € pro 100 km (${fmt(pct, 0)} %).`
+                        : `Du sparst ${fmt(diffLocal, dec)} ${c.symbol} (${fmt(diffEUR, 2)} €) / 100 km (${fmt(pct, 0)} %).`;
+                } else {
+                    const absDiffEUR = Math.abs(diffEUR);
+                    const absDiffLocal = Math.abs(diffLocal);
+                    const pct = elecCostEUR > 0 ? (absDiffEUR / elecCostEUR) * 100 : 0;
+                    el.heroCard.className = 'hero fuel-wins';
+                    el.heroBadge.textContent = '⛽ Empfehlung: Tanken';
+                    el.heroTitle.textContent = 'Tanken ist günstiger';
+                    el.heroSub.textContent = isEUR
+                        ? `Du sparst ${fmt(absDiffEUR, 2)} € pro 100 km (${fmt(pct, 0)} %).`
+                        : `Du sparst ${fmt(absDiffLocal, dec)} ${c.symbol} (${fmt(absDiffEUR, 2)} €) / 100 km (${fmt(pct, 0)} %).`;
+                }
+
+                el.heroFuelCons.textContent = `${fmt(state.fuelCons, 1)} l`;
+                el.heroElecCons.textContent = `${fmt(state.elecCons, 1)} kWh`;
+
+                if (isEUR) {
+                    el.heroFuelPrimary.textContent = `${fmt(fuelCostEUR, 2)} €`;
+                    el.heroFuelAlt.textContent = 'pro 100 km';
+                    el.heroElecPrimary.textContent = `${fmt(elecCostEUR, 2)} €`;
+                    el.heroElecAlt.textContent = 'pro 100 km';
+                    el.heroBePrimary.textContent = `${fmt(breakEvenEUR, 2)} €/kWh`;
+                    el.heroBeAlt.textContent = 'Grenzwert';
+                    el.heroBeNote.textContent = `Bis ${fmt(breakEvenEUR, 2)} € pro kWh ist Laden günstiger.`;
+                    el.fuelAltHint.textContent = 'Referenzwährung EUR';
+                    el.elecAltHint.textContent = 'Referenzwährung EUR';
+                } else {
+                    el.heroFuelPrimary.textContent = `${fmt(fuelCostLocal, dec)} ${c.symbol}`;
+                    el.heroFuelAlt.textContent = `≈ ${fmt(fuelCostEUR, 2)} € / 100 km`;
+                    el.heroElecPrimary.textContent = `${fmt(elecCostLocal, dec)} ${c.symbol}`;
+                    el.heroElecAlt.textContent = `≈ ${fmt(elecCostEUR, 2)} € / 100 km`;
+                    el.heroBePrimary.textContent = `${fmt(breakEvenLocal, dec)} ${c.symbol}/kWh`;
+                    el.heroBeAlt.textContent = `≈ ${fmt(breakEvenEUR, 2)} €/kWh`;
+                    el.heroBeNote.textContent = `Bis ${fmt(breakEvenLocal, dec)} ${c.symbol} (≈ ${fmt(breakEvenEUR, 2)} €) pro kWh ist Laden günstiger.`;
+                    el.fuelAltHint.textContent = `≈ ${fmt(state.fuelPriceEUR, 2)} €/L`;
+                    el.elecAltHint.textContent = `≈ ${fmt(state.elecPriceEUR, 2)} €/kWh`;
+                }
+
+                renderScenarios(fuelCostEUR, c, rate, isEUR, dec);
+
+                el.fxTimestamp.textContent = formatTimestamp(state.ratesUpdatedAt);
+                const isManual = c.code !== 'EUR' && state.manualRates[c.code] > 0;
+                if (isManual) {
+                    el.fxSource.textContent = 'Manueller Kurs aktiv';
+                } else if (state.ratesSource) {
+                    el.fxSource.textContent = `Quelle: ${state.ratesSource}`;
+                } else {
+                    el.fxSource.textContent = 'Standardkurs (Offline)';
+                }
+            }
+
+            async function fetchWithTimeout(url, timeoutMs = 6000) {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), timeoutMs);
+                try {
+                    const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+                    clearTimeout(timer);
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return await res.json();
+                } catch (err) {
+                    clearTimeout(timer);
+                    throw err;
+                }
+            }
+
+            async function fetchLiveRates(silent = false) {
+                el.btnRefreshFx.disabled = true;
+                el.btnRefreshFx.textContent = '⏳ Aktualisiere …';
+                if (!silent) {
+                    el.fxStatus.className = 'status-msg status-info';
+                    el.fxStatus.textContent = 'Frage aktuelle Wechselkurse ab …';
+                }
+
+                let updated = false;
+                let usedSource = '';
+
+                for (const source of API_SOURCES) {
+                    try {
+                        const raw = await fetchWithTimeout(source.url, 6000);
+                        const rates = source.parse(raw);
+                        if (rates) {
+                            Object.keys(rates).forEach(code => {
+                                const val = Number(rates[code]);
+                                if (!isNaN(val) && val > 0) state.rates[code] = val;
+                            });
+                            state.ratesUpdatedAt = new Date().toISOString();
+                            state.ratesSource = source.name;
+                            usedSource = source.name;
+                            updated = true;
+                            break;
+                        }
+                    } catch {
+                        // Nächste Fallback-Quelle versuchen
+                    }
+                }
+
+                if (updated) {
+                    saveStorage();
+                    syncControls();
+                    render();
+                    el.fxStatus.className = 'status-msg status-ok';
+                    el.fxStatus.textContent = `✓ Kurse über ${usedSource} aktualisiert und offline gespeichert.`;
+                } else if (!silent) {
+                    el.fxStatus.className = 'status-msg status-warn';
+                    el.fxStatus.textContent = 'Offline oder API nicht erreichbar – gespeicherter Kurs wird weiterverwendet.';
+                }
+
+                el.btnRefreshFx.disabled = false;
+                el.btnRefreshFx.textContent = '🔄 Kurs aktualisieren';
+            }
+
+            // Events: Preise & Verbrauch
+            el.sliderFuelPrice.addEventListener('input', e => {
+                const val = parseFloat(e.target.value);
+                if (!isNaN(val)) {
+                    state.fuelPriceEUR = val / getRate();
+                    el.inputFuelPrice.value = val.toFixed(getCountry().decimals);
+                    saveStorage();
+                    render();
+                }
+            });
+            el.inputFuelPrice.addEventListener('input', e => {
+                const val = parseFloat(e.target.value);
+                if (!isNaN(val) && val >= 0) {
+                    state.fuelPriceEUR = val / getRate();
+                    el.sliderFuelPrice.value = val;
+                    saveStorage();
+                    render();
+                }
+            });
+            el.sliderElecPrice.addEventListener('input', e => {
+                const val = parseFloat(e.target.value);
+                if (!isNaN(val)) {
+                    state.elecPriceEUR = val / getRate();
+                    el.inputElecPrice.value = val.toFixed(getCountry().decimals);
+                    saveStorage();
+                    render();
+                }
+            });
+            el.inputElecPrice.addEventListener('input', e => {
+                const val = parseFloat(e.target.value);
+                if (!isNaN(val) && val >= 0) {
+                    state.elecPriceEUR = val / getRate();
+                    el.sliderElecPrice.value = val;
+                    saveStorage();
+                    render();
+                }
+            });
+            el.sliderFuelCons.addEventListener('input', e => {
+                const val = parseFloat(e.target.value);
+                if (!isNaN(val) && val > 0) {
+                    state.fuelCons = val;
+                    el.inputFuelCons.value = val.toFixed(1);
+                    saveStorage();
+                    render();
+                }
+            });
+            el.inputFuelCons.addEventListener('input', e => {
+                const val = parseFloat(e.target.value);
+                if (!isNaN(val) && val > 0) {
+                    state.fuelCons = val;
+                    el.sliderFuelCons.value = val;
+                    saveStorage();
+                    render();
+                }
+            });
+            el.sliderElecCons.addEventListener('input', e => {
+                const val = parseFloat(e.target.value);
+                if (!isNaN(val) && val > 0) {
+                    state.elecCons = val;
+                    el.inputElecCons.value = val.toFixed(1);
+                    saveStorage();
+                    render();
+                }
+            });
+            el.inputElecCons.addEventListener('input', e => {
+                const val = parseFloat(e.target.value);
+                if (!isNaN(val) && val > 0) {
+                    state.elecCons = val;
+                    el.sliderElecCons.value = val;
+                    saveStorage();
+                    render();
+                }
+            });
+
+            el.btnResetDefaults.addEventListener('click', () => {
+                state.fuelCons = 6.0;
+                state.elecCons = 20.0;
+                state.fuelPriceEUR = 2.01;
+                state.elecPriceEUR = 0.45;
+                saveStorage();
+                syncControls();
+                render();
+            });
+
+            // Events: Editierbare Szenarien (Event Delegation)
+            el.scenarioList.addEventListener('change', e => {
+                const item = e.target.closest('.scenario-item');
+                if (!item) return;
+                const sc = state.scenarios.find(s => s.id === item.dataset.id);
+                if (!sc) return;
+
+                if (e.target.classList.contains('sc-active')) {
+                    sc.active = e.target.checked;
+                    saveStorage();
+                    render();
+                } else if (e.target.classList.contains('sc-name')) {
+                    sc.name = e.target.value.trim() || 'Szenario';
+                    saveStorage();
+                    render();
+                } else if (e.target.classList.contains('sc-price')) {
+                    const val = parseFloat(e.target.value);
+                    if (!isNaN(val) && val >= 0) {
+                        sc.priceEUR = val / getRate();
+                        saveStorage();
+                        render();
+                    }
+                }
+            });
+
+            el.scenarioList.addEventListener('click', e => {
+                const btn = e.target.closest('.sc-delete');
+                if (!btn) return;
+                const item = btn.closest('.scenario-item');
+                if (!item) return;
+                state.scenarios = state.scenarios.filter(s => s.id !== item.dataset.id);
+                if (state.scenarios.length === 0) {
+                    state.scenarios = getDefaultScenarios();
+                }
+                saveStorage();
+                render();
+            });
+
+            el.formAddScenario.addEventListener('submit', e => {
+                e.preventDefault();
+                const name = el.newScenarioName.value.trim();
+                const priceLocal = parseFloat(el.newScenarioPrice.value);
+                if (!name || isNaN(priceLocal) || priceLocal < 0) return;
+
+                state.scenarios.push({
+                    id: 'sc-' + Date.now().toString(36),
+                    name,
+                    priceEUR: priceLocal / getRate(),
+                    active: true
+                });
+                el.newScenarioName.value = '';
+                el.newScenarioPrice.value = '';
+                saveStorage();
+                render();
+            });
+
+            el.btnResetScenarios.addEventListener('click', () => {
+                state.scenarios = getDefaultScenarios();
+                saveStorage();
+                render();
+            });
+
+            // Events: Währung & Wechselkurs
+            el.selectCountry.addEventListener('change', e => {
+                state.currency = e.target.value;
+                saveStorage();
+                syncControls();
+                render();
+            });
+
+            el.inputFx.addEventListener('input', e => {
+                const val = parseFloat(e.target.value);
+                if (!isNaN(val) && val > 0 && state.currency !== 'EUR') {
+                    state.manualRates[state.currency] = val;
+                    saveStorage();
+                    syncControls();
+                    render();
+                }
+            });
+
+            el.btnResetFx.addEventListener('click', () => {
+                delete state.manualRates[state.currency];
+                saveStorage();
+                syncControls();
+                render();
+                el.fxStatus.className = 'status-msg status-info';
+                el.fxStatus.textContent = 'Manueller Kurs entfernt – Standard-/Livekurs aktiv.';
+            });
+
+            el.btnRefreshFx.addEventListener('click', () => fetchLiveRates(false));
+
+            // Initialisierung
+            loadStorage();
+            populateCountrySelect();
+            syncControls();
+            render();
+
+            const isStale = !state.ratesUpdatedAt || (Date.now() - new Date(state.ratesUpdatedAt).getTime() > 12 * 3600 * 1000);
+            if (isStale && navigator.onLine) {
+                fetchLiveRates(true);
+            }
+        })();
+    </script>
+</body>
+</html>
